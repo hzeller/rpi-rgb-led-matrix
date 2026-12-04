@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -146,6 +148,28 @@ bool FrameSequence::ReadFromFile(const char *path) {
     fprintf(stderr,
             "Input .fseq frame payload size %u does not match expected %u\n",
             header.frame_size, (unsigned) frame_size_);
+    return false;
+  }
+
+  // Don't trust frame_count from the file: a corrupt or truncated file could
+  // claim billions of frames, and reserve() would then throw bad_alloc
+  // (which, as the library is built with -fno-exceptions, aborts the
+  // process). Make sure the file actually contains that many frames.
+  struct stat st;
+  if (fstat(fileno(f), &st) != 0 || st.st_size < (off_t)sizeof(header)) {
+    fclose(f);
+    return false;
+  }
+  const uint64_t payload_available =
+      static_cast<uint64_t>(st.st_size) - sizeof(header);
+  const uint64_t bytes_per_frame =
+      sizeof(FseqFrameHeader) + static_cast<uint64_t>(frame_size_);
+  if (static_cast<uint64_t>(header.frame_count) * bytes_per_frame
+      > payload_available) {
+    fclose(f);
+    fprintf(stderr,
+            "Input .fseq '%s' claims %u frames but is too short for that "
+            "(truncated or corrupt file)\n", path, header.frame_count);
     return false;
   }
 
