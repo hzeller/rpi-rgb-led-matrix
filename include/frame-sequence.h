@@ -16,6 +16,7 @@
 
 namespace rgb_matrix {
 class RGBMatrix;
+class FrameCanvas;
 
 // A lightweight in-memory sequence of RGB frames and hold-times.
 //
@@ -76,6 +77,12 @@ private:
   int height_;
   size_t frame_size_;
   std::vector<Frame> frames_;
+
+  // Off-screen canvas used for double-buffered playback. Created lazily
+  // through RGBMatrix::CreateFrameCanvas() (owned by the matrix) and reused
+  // across calls, so repeated Play*() calls don't allocate new canvases.
+  mutable RGBMatrix *canvas_matrix_;
+  mutable FrameCanvas *offscreen_;
 
   bool PlayOneSequence(RGBMatrix *matrix,
                       const StopProvider &stop_provider,

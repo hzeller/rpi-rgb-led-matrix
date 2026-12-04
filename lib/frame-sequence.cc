@@ -39,7 +39,8 @@ static inline uint8_t ClampBrightness(int value) {
 }  // namespace
 
 FrameSequence::FrameSequence(int width, int height)
-    : width_(width), height_(height), frame_size_(0) {
+    : width_(width), height_(height), frame_size_(0),
+      canvas_matrix_(NULL), offscreen_(NULL) {
   if (width_ > 0 && height_ > 0) {
     frame_size_ = static_cast<size_t>(width_) * static_cast<size_t>(height_) * 3;
   }
@@ -260,7 +261,14 @@ bool FrameSequence::PlayOneSequence(
     return false;
   }
 
-  FrameCanvas *offscreen = matrix->SwapOnVSync(NULL);
+  // Note: SwapOnVSync(NULL) would return the canvas that is currently being
+  // displayed; drawing into that defeats double-buffering (tearing). Use a
+  // dedicated off-screen canvas instead.
+  if (offscreen_ == NULL || canvas_matrix_ != matrix) {
+    offscreen_ = matrix->CreateFrameCanvas();
+    canvas_matrix_ = matrix;
+  }
+  FrameCanvas *offscreen = offscreen_;
   if (offscreen == NULL) {
     return false;
   }
@@ -289,6 +297,7 @@ bool FrameSequence::PlayOneSequence(
     }
 
     offscreen = matrix->SwapOnVSync(offscreen);
+    offscreen_ = offscreen;
     if (it->hold_time_us > 0) {
       uint32_t remaining_us = it->hold_time_us;
       while (remaining_us > 0) {
