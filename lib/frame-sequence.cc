@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -39,7 +41,8 @@ static inline uint8_t ClampBrightness(int value) {
 }  // namespace
 
 FrameSequence::FrameSequence(int width, int height)
-    : width_(width), height_(height), frame_size_(0) {
+    : width_(width), height_(height), frame_size_(0),
+      canvas_matrix_(NULL), offscreen_(NULL) {
   if (width_ > 0 && height_ > 0) {
     frame_size_ = static_cast<size_t>(width_) * static_cast<size_t>(height_) * 3;
   }
@@ -145,6 +148,28 @@ bool FrameSequence::ReadFromFile(const char *path) {
     fprintf(stderr,
             "Input .fseq frame payload size %u does not match expected %u\n",
             header.frame_size, (unsigned) frame_size_);
+    return false;
+  }
+
+  // Don't trust frame_count from the file: a corrupt or truncated file could
+  // claim billions of frames, and reserve() would then throw bad_alloc
+  // (which, as the library is built with -fno-exceptions, aborts the
+  // process). Make sure the file actually contains that many frames.
+  struct stat st;
+  if (fstat(fileno(f), &st) != 0 || st.st_size < (off_t)sizeof(header)) {
+    fclose(f);
+    return false;
+  }
+  const uint64_t payload_available =
+      static_cast<uint64_t>(st.st_size) - sizeof(header);
+  const uint64_t bytes_per_frame =
+      sizeof(FseqFrameHeader) + static_cast<uint64_t>(frame_size_);
+  if (static_cast<uint64_t>(header.frame_count) * bytes_per_frame
+      > payload_available) {
+    fclose(f);
+    fprintf(stderr,
+            "Input .fseq '%s' claims %u frames but is too short for that "
+            "(truncated or corrupt file)\n", path, header.frame_count);
     return false;
   }
 
@@ -260,7 +285,14 @@ bool FrameSequence::PlayOneSequence(
     return false;
   }
 
-  FrameCanvas *offscreen = matrix->SwapOnVSync(NULL);
+  // Note: SwapOnVSync(NULL) would return the canvas that is currently being
+  // displayed; drawing into that defeats double-buffering (tearing). Use a
+  // dedicated off-screen canvas instead.
+  if (offscreen_ == NULL || canvas_matrix_ != matrix) {
+    offscreen_ = matrix->CreateFrameCanvas();
+    canvas_matrix_ = matrix;
+  }
+  FrameCanvas *offscreen = offscreen_;
   if (offscreen == NULL) {
     return false;
   }
@@ -289,6 +321,7 @@ bool FrameSequence::PlayOneSequence(
     }
 
     offscreen = matrix->SwapOnVSync(offscreen);
+    offscreen_ = offscreen;
     if (it->hold_time_us > 0) {
       uint32_t remaining_us = it->hold_time_us;
       while (remaining_us > 0) {

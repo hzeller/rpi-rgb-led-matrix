@@ -13,6 +13,7 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <exception>
 #include <Magick++.h>
 
@@ -221,18 +222,29 @@ int main(int argc, char *argv[]) {
         static_cast<size_t>(target_width) * static_cast<size_t>(target_height) * 3;
     std::vector<uint8_t> rgb(frame_bytes);
     for (ImageVector::const_iterator image = images.begin(); image != images.end(); ++image) {
-      uint8_t *out = rgb.data();
-      for (size_t y = 0; y < image->rows(); ++y) {
-        for (size_t x = 0; x < image->columns(); ++x) {
+      // scale() preserves the aspect ratio, so the image may be smaller than
+      // the target in one dimension. Start every frame from black and place
+      // the image centered, always addressing the buffer with the target
+      // row stride (otherwise narrower images come out skewed, and pixels
+      // of the previous frame leak through).
+      std::fill(rgb.begin(), rgb.end(), 0);
+      const int img_w = static_cast<int>(image->columns());
+      const int img_h = static_cast<int>(image->rows());
+      const int x_offset = (target_width - img_w) / 2;
+      const int y_offset = (target_height - img_h) / 2;
+      for (int y = 0; y < img_h; ++y) {
+        const int ty = y + y_offset;
+        if (ty < 0 || ty >= target_height) continue;
+        for (int x = 0; x < img_w; ++x) {
+          const int tx = x + x_offset;
+          if (tx < 0 || tx >= target_width) continue;
           const Magick::Color &c = image->pixelColor(x, y);
           if (c.alphaQuantum() < 256) {
-            *out++ = ScaleQuantumToChar(c.redQuantum());
-            *out++ = ScaleQuantumToChar(c.greenQuantum());
-            *out++ = ScaleQuantumToChar(c.blueQuantum());
-          } else {
-            *out++ = 0;
-            *out++ = 0;
-            *out++ = 0;
+            uint8_t *out = rgb.data()
+              + (static_cast<size_t>(ty) * target_width + tx) * 3;
+            out[0] = ScaleQuantumToChar(c.redQuantum());
+            out[1] = ScaleQuantumToChar(c.greenQuantum());
+            out[2] = ScaleQuantumToChar(c.blueQuantum());
           }
         }
       }
