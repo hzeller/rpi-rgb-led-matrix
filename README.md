@@ -292,12 +292,13 @@ Learn more about the mappings in the [wiring documentation](wiring.md#alternativ
 #### GPIO speed
 
 ```
---led-slowdown-gpio=<0..10>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 1).
+--led-slowdown-gpio=<-1..60>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 2 on Pi4, 1 other).
 ```
 
 The Raspberry Pi starting with Pi2 are putting out data too fast for almost
 all LED panels I have seen. In this case, you want to slow down writing to
-GPIO. Zero for this parameter means 'no slowdown'.
+GPIO. Zero for this parameter means 'no slowdown'. -1 uses a memory barrier
+after each write instead.
 
 The default 1 (one) typically works fine, but often you have to even go further
 by setting it to 2 (two). If you have a Raspberry Pi with a slower processor
