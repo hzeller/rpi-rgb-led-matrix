@@ -316,14 +316,14 @@ happy.
 --led-slowdown-clock=<0..60> : While clocking in pixels, slowdown after the rising clock edge (Default: as --led-slowdown-gpio).
 ```
 
-Much of the refresh time goes to clocking pixel data into the panels. Each
-column is written as: set the data, slowdown, raise the clock, slowdown.
-Panels often need the extra time in only one of those two places, so
+The `--led-slowdown-gpio` flag introduces two separate delays; however,
+panels often need different delays in each of those two places, so
 tuning them separately can give a faster refresh than `--led-slowdown-gpio`
-alone. Their slowdown steps are a little shorter than those of
+alone. The `--led-slowdown-data` and `--led-slowdown-clock` flags allow
+these delays to be specified independently. Their slowdown steps are a little shorter than those of
 `--led-slowdown-gpio`, so the same value is not quite the same delay.
-Start with both at your working `--led-slowdown-gpio` value, then lower
-each in turn until the display glitches, and keep a margin above that.
+Start with both at your working `--led-slowdown-gpio` value, then tune
+each in turn to the smallest value before the display glitches.
 These flags are not supported on the Pi 5.
 
 #### Panel Connection
