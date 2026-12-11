@@ -144,7 +144,7 @@ static bool LinuxHasModuleLoaded(const char *name) {
 #define GPIO_BIT(x) (1ull << x)
 
 GPIO::GPIO() : output_bits_(0), input_bits_(0), reserved_bits_(0),
-               slowdown_(1)
+               slowdown_(1), slowdown_data_(-1), slowdown_clock_(-1)
 #ifdef ENABLE_WIDE_GPIO_COMPUTE_MODULE
              , uses_64_bit_(false)
 #endif
@@ -203,6 +203,15 @@ gpio_bits_t GPIO::InitOutputs(gpio_bits_t outputs,
   return outputs;
 }
 
+void GPIO::ResetState() {
+  output_bits_ = 0;
+  input_bits_ = 0;
+  reserved_bits_ = 0;
+#ifdef ENABLE_WIDE_GPIO_COMPUTE_MODULE
+  uses_64_bit_ = false;
+#endif
+}
+
 gpio_bits_t GPIO::RequestInputs(gpio_bits_t inputs) {
   if (s_GPIO_registers == NULL) {
     fprintf(stderr, "Attempt to init inputs but not yet Init()-ialized.\n");
@@ -231,7 +240,8 @@ enum RaspberryPiModel {
   PI_MODEL_1,
   PI_MODEL_2,
   PI_MODEL_3,
-  PI_MODEL_4
+  PI_MODEL_4,
+  PI_MODEL_5
 };
 
 static int ReadBinaryFileToBuffer(uint8_t *buffer, size_t size,
@@ -324,6 +334,12 @@ static RaspberryPiModel DetermineRaspberryModel() {
   case 0x15: /* CM4S */
     return PI_MODEL_4;
 
+  case 0x17: /* Pi 5 */
+  case 0x18: /* CM5 */
+  case 0x19: /* Pi 500 / 500+ */
+  case 0x1a: /* CM5 Lite */
+    return PI_MODEL_5;
+
   default:  /* a bunch of versions representing Pi 3 */
     return PI_MODEL_3;
   }
@@ -345,6 +361,11 @@ static uint32_t *mmap_bcm_register(off_t register_offset) {
   case PI_MODEL_2: base = BCM2709_PERI_BASE; break;
   case PI_MODEL_3: base = BCM2709_PERI_BASE; break;
   case PI_MODEL_4: base = BCM2711_PERI_BASE; break;
+  case PI_MODEL_5:
+    fprintf(stderr,
+            "Pi 5-family boards use the RP1 backends instead of the legacy "
+            "BCM GPIO mapping.\n");
+    return NULL;
   }
 
   int mem_fd;
@@ -404,8 +425,12 @@ static bool mmap_all_bcm_registers_once() {
   return true;
 }
 
-bool GPIO::Init(int slowdown) {
+bool GPIO::Init(int slowdown, int slowdown_data, int slowdown_clock) {
+  // Both set or neither: DumpToMatrix() only checks slowdown_data.
+  assert((slowdown_data < 0) == (slowdown_clock < 0));
   slowdown_ = slowdown;
+  slowdown_data_ = slowdown_data;
+  slowdown_clock_ = slowdown_clock;
 
   // Pre-mmap all bcm registers we need now and possibly in the future, as to
   // allow  dropping privileges after GPIO::Init() even as some of these
@@ -428,6 +453,10 @@ bool GPIO::Init(int slowdown) {
 
 bool GPIO::IsPi4() {
   return GetPiModel() == PI_MODEL_4;
+}
+
+bool GPIO::IsPi5Family() {
+  return GetPiModel() == PI_MODEL_5;
 }
 
 /*
@@ -515,6 +544,7 @@ bool Timers::Init() {
   case PI_MODEL_2: busy_wait_impl = busy_wait_nanos_rpi_2; break;
   case PI_MODEL_3: busy_wait_impl = busy_wait_nanos_rpi_3; break;
   case PI_MODEL_4: busy_wait_impl = busy_wait_nanos_rpi_4; break;
+  case PI_MODEL_5: busy_wait_impl = busy_wait_nanos_rpi_4; break;
   }
 
   DisableRealtimeThrottling();
@@ -540,6 +570,7 @@ static uint32_t JitterAllowanceMicroseconds() {
   case PI_MODEL_2: case PI_MODEL_3:
     return EMPIRICAL_NANOSLEEP_OVERHEAD_US + 35;  // 99.999%-ile
   case PI_MODEL_4:
+  case PI_MODEL_5:
     return EMPIRICAL_NANOSLEEP_OVERHEAD_US + 10;  // this one is fast.
   }
   return EMPIRICAL_NANOSLEEP_OVERHEAD_US;

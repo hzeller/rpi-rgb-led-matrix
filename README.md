@@ -1,7 +1,7 @@
 Controlling RGB LED display with Raspberry Pi GPIO
 ==================================================
 
-A library to control commonly available 64x64, 32x32 or 16x32 RGB LED panels
+A library to control commonly available 128x64, 64x64, 32x32 or 16x32 RGB LED panels
 with the Raspberry Pi. Can support PWM up to 11Bit per channel, providing
 true 24bpp color with CIE1931 profile.
 
@@ -71,18 +71,34 @@ lib, as it only supports non PWM panels (until someone contributes PWM support).
 PWM/E-PWM/S-PWM Panels
 ----------------------
 Newer PWM panels are not currently supported by this lib, but support would really be appreciated.
-- https://github.com/hzeller/rpi-rgb-led-matrix/issues/466 is the master bug tracking PWM efforts
+- https://github.com/hzeller/rpi-rgb-led-matrix/issues/466 - Master bug tracking PWM efforts
+- https://github.com/hzeller/rpi-rgb-led-matrix/issues/1866 - Continued discussion
 
-Raspberry Pi up to 4 supported
+Some experimentation and success has been made with the following fork. Some panel support with FM6373, FM6363, SM16380SH
+- https://github.com/kingdo9/rpi-rgb-led-matrix_pwm_experiment
+
+
+Raspberry Pi 1-5 supported
 ------------------------------
-
 This library supports the old Raspberry Pi's Version 1 with 26 pin header and
-also the B+ models, the Pi Zero, Raspberry Pi 2 and 3 with 40 pins, as well
+also the B+ models, the Pi Zero, Raspberry Pi 2,3,4 and 5 with 40 pins, as well
 as the Compute Modules which have 44 GPIOs.
 
-The Raspberry Pi 5 still needs some research into the vastly changed peripherals
-and is not yet supported. See https://github.com/hzeller/rpi-rgb-led-matrix/issues/1603#issuecomment-2624713250
-and https://github.com/adafruit/Adafruit_Blinka_Raspberry_Pi5_Piomatter
+#### Raspberry Pi 5 support has now been added.
+There are two modes to run this on the Pi 5
+
+**--led-rp1-pio=0** - Uses the Pi 5 RP1 RIO backend (default) - Higher CPU usage but much faster performance.
+
+**--led-rp1-pio=1** - Uses the Pi 5 RP1 PIO backend - Very minimal CPU usage.
+**NOTE: --led-slowdown-gpio** can have the opposite effect in RIO mode, so going from 2 to 3 may increase performance slightly with --led-rp1-pio=0.
+
+Pi 5 Discussion -  https://github.com/hzeller/rpi-rgb-led-matrix/issues/1603
+
+
+Thanks to contributions from the following libraries to help implement this.
+https://github.com/adafruit/Adafruit_Blinka_Raspberry_Pi5_Piomatter \
+https://github.com/bitslip6/rpi-gpu-hub75-matrix \
+https://www.i-programmer.info/programming/148-hardware/16887-raspberry-pi-iot-in-c-pi-5-memory-mapped-gpio.html
 
 The 26 pin models can drive one chain of RGB panels, the 40 pin models
 **up to three** chains in parallel (each chain 12 or more panels long).
@@ -165,7 +181,7 @@ This documentation is split into parts that help you through the process
     If you have an [Adafruit HAT] or [Adafruit Bonnet], you can choose that with
     a command line option [described below](#if-you-have-an-adafruit-hat-or-bonnet)
 - [All the command line options you can give to demo and in turn use in your library code](./examples-api-use).
-- [Installing an RT Kernel to fix most flickering issues](./RT-kernel)
+- [Installing an Optimized Kernel to fix most flickering issues](./optimized-kernel)
 
 Python Support
 --------------
@@ -225,6 +241,10 @@ network protocols, such as the
  * [ZeroMQ-server](https://github.com/Knifa/led-matrix-zmq-server) to receive
    content.
  * Marc's [FastLED_RPIRGBPanel_GFX](http://marc.merlins.org/perso/arduino/post_2020-01-01_Running-FastLED_-Adafruit_GFX_-and-LEDMatrix-code-on-High-Resolution-RGBPanels-with-a-Raspberry-Pi.html) allows running arduino code on linux/rPi and display on bigger RGBPanel matrices than arduino chips, can.
+ * The [sshcrack/rpi-rgb-led-matrix](https://github.com/sshcrack/rpi-rgb-led-matrix)
+   fork adds an SDL2 emulator that implements the same matrix/`FrameCanvas` API, so
+   existing programs using this library can be developed and tested on a
+   desktop (or rendered headless) without a Pi, with minimal code changes.
 
 ### API
 
@@ -264,7 +284,7 @@ choose these here:
 This can have values such as
   - `--led-gpio-mapping=regular` The standard mapping of this library, described in the [wiring](./wiring.md) page.
   - `--led-gpio-mapping=adafruit-hat` The Adafruit HAT/Bonnet, that uses this library or
-  - `--led-gpio-mapping=adafruit-hat-pwm` Adafruit HAT with the anti- hardware mod [described below](#improving-).
+  - `--led-gpio-mapping=adafruit-hat-pwm` Adafruit HAT with the anti- hardware mod [described below](#improving-flicker-hardware-patch).
   - `--led-gpio-mapping=compute-module` Additional 3 parallel chains can be used with the Compute Module.
 
 Learn more about the mappings in the [wiring documentation](wiring.md#alternative-hardware-mappings).
@@ -272,7 +292,7 @@ Learn more about the mappings in the [wiring documentation](wiring.md#alternativ
 #### GPIO speed
 
 ```
---led-slowdown-gpio=<0..10>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 1).
+--led-slowdown-gpio=<-1..60>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 2 on Pi4, 1 other).
 ```
 
 The Raspberry Pi starting with Pi2 are putting out data too fast for almost
@@ -289,6 +309,21 @@ https://github.com/hzeller/rpi-rgb-led-matrix/issues/1773
 
 A Raspberry Pi 3 or Pi4 might even need higher values for the panels to be
 happy.
+
+```
+--led-slowdown-data=<0..60>  : While clocking in pixels, slowdown after setting the data (Default: as --led-slowdown-gpio).
+--led-slowdown-clock=<0..60> : While clocking in pixels, slowdown after the rising clock edge (Default: as --led-slowdown-gpio).
+```
+
+The `--led-slowdown-gpio` flag introduces two separate delays; however,
+panels often need different delays in each of those two places, so
+tuning them separately can give a faster refresh than `--led-slowdown-gpio`
+alone. The `--led-slowdown-data` and `--led-slowdown-clock` flags allow
+these delays to be specified independently. Their slowdown steps are a little shorter than those of
+`--led-slowdown-gpio`, so the same value is not quite the same delay.
+Start with both at your working `--led-slowdown-gpio` value, then tune
+each in turn to the smallest value before the display glitches.
+These flags are not supported on the Pi 5.
 
 #### Panel Connection
 The next most important flags describe the type and number of displays connected
@@ -626,6 +661,13 @@ Here are some tips in case things don't work as expected.
 
 ### Use minimal Raspbian distribution
 In general, run a minimal configuration on your Pi.
+  
+  * Common cause for flickering \
+    **Ensure 5V is getting to LED Display and Raspberry Pi devices !!** \
+    Use a Multimeter to check, also use dmesg command to check for any Raspberry Pi undervolt messages.\
+    It may be best to power the LED Display externally especially if using Raspberry Pi 4.
+
+    Additionally see [Installing an Optimized Kernel to fix most flickering issues](./optimized-kernel)
 
   * Do not use a graphical user interface (Even though the
     Raspberry Pi foundation makes you believe that you can do that: don't.
@@ -640,7 +682,13 @@ In general, run a minimal configuration on your Pi.
     so that is recommended if you happen to need sound. The on-board sound
     uses a timing circuit that the RGB-Matrix needs (it seems in some
     distributions, such as arch-linux, this is not enough and you need
-    to explicitly blacklist the snd_bcm2835 module).
+    to explicitly blacklist the snd_bcm2835 module).\     
+    
+    post-bookworm \
+    nano /etc/modprobe.d/blacklist-audio.conf \
+    blacklist snd_bcm2835 \
+    CTRL+S CTRL+X to Save File and Exit
+
 
   * Don't run anything that messes in parallel with the GPIO pins, e.g.
     PiGPIO library/daemon or devices that use the i2c or 1-wire interface if
@@ -674,13 +722,6 @@ In general, run a minimal configuration on your Pi.
     here.
     In general: This is why starting with a minimal installation is a good
     idea: there is simply less cruft that you have to disable.
-
-  * It seems that more recent version of Raspbian Lite result in some faint
-    brightness fluctuations of the displays and it is not quite clear why (see
-    issue [#483](https://github.com/hzeller/rpi-rgb-led-matrix/issues/483)).
-    If you are a Kernel person and can help figuring out what is
-    happening that would be very appreciated. Also, you might know a minimal
-    Linux distribution that is more suited for near realtime applications ?
 
   * When attempting to connect sensors like the DHT22 to available GPIO pins
     and display their results on your LED panel, you might encounter an issue
@@ -794,8 +835,8 @@ Then, start your programs with `--led-gpio-mapping=adafruit-hat-pwm`.
 Now you should have less visible flicker. This essentially
 switches on the hardware pulses feature for the Adafruit HAT/Bonnet.
 
-### Improving flicker: Real Time Kernel
-See [Installing an RT Kernel to fix most flickering issues](./RT-kernel)
+### Improving flicker: Optimized Kernel
+See [Installing an Optimized Kernel to fix most flickering issues](./optimized-kernel)
 
 
 ### 64x64 with E-line on Adafruit HAT/Bonnet
@@ -884,7 +925,7 @@ the refresh rate.
 If you have a loaded system and one of the newer Pis with 4 cores, you can
 reserve one core just for the refresh of the display. Add:
 ```
-isolcpus=3
+isolcpus=domain,managed_irq,3 nohz_full=3 rcu_nocbs=3 irqaffinity=0,1,2
 ```
 
 to the end of the line in `/boot/cmdline.txt` (pre-bookworm) or
@@ -894,7 +935,7 @@ only to refresh the display then, but it also means, that no other process can
 utilize it then. Still, I'd typically recommend it.
 
 This is just a partial fix, if you need better, please look at
-[installing an RT Kernel to fix most flickering issues](./RT-kernel)
+[installing an Optimized Kernel to fix most flickering issues](./optimized-kernel)
 
 Limitations
 -----------
@@ -913,10 +954,8 @@ limits the frame-rate. Raspberry Pi 2's and newer are generally faster.
 
 Even with everything in place, you might see faint brightness fluctuations
 in particular if there is something going on on the network or in a terminal
-on the Pi; this could probably be mitigated with some more real-time
-kernel for the Pi; maybe there are also hardware limitations (memory bus
-contention?). Anyway, if you have a realtime kernel configuration that you
-have optimized for this application, let me know.
+on the Pi; maybe there are also hardware limitations (memory bus
+contention?).
 
 To address the brightness fluctuations, you might experiment with the
 `FIXED_FRAME_MICROSECONDS` compile time option in [lib/Makefile](lib/Makefile)

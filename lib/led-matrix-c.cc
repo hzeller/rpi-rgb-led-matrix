@@ -96,11 +96,14 @@ static struct RGBLedMatrix *led_matrix_create_from_options_optional_edit(
     // Same story as RGBMatrix::Options
 #define RT_OPT_COPY_IF_SET(o) if (rt_opts->o) default_rt.o = rt_opts->o
     RT_OPT_COPY_IF_SET(gpio_slowdown);
+    RT_OPT_COPY_IF_SET(rp1_pio);
     RT_OPT_COPY_IF_SET(daemon);
     RT_OPT_COPY_IF_SET(drop_privileges);
     RT_OPT_COPY_IF_SET(do_gpio_init);
     RT_OPT_COPY_IF_SET(drop_priv_user);
     RT_OPT_COPY_IF_SET(drop_priv_group);
+    RT_OPT_COPY_IF_SET(slowdown_data);
+    RT_OPT_COPY_IF_SET(slowdown_clock);
 #undef RT_OPT_COPY_IF_SET
   }
 
@@ -142,11 +145,14 @@ static struct RGBLedMatrix *led_matrix_create_from_options_optional_edit(
   if (rt_opts) {
 #define ACTUAL_VALUE_BACK_TO_RT_OPT(o) rt_opts->o = runtime_opt.o
     ACTUAL_VALUE_BACK_TO_RT_OPT(gpio_slowdown);
+    ACTUAL_VALUE_BACK_TO_RT_OPT(rp1_pio);
     ACTUAL_VALUE_BACK_TO_RT_OPT(daemon);
     ACTUAL_VALUE_BACK_TO_RT_OPT(drop_privileges);
     ACTUAL_VALUE_BACK_TO_RT_OPT(do_gpio_init);
     ACTUAL_VALUE_BACK_TO_RT_OPT(drop_priv_user);
     ACTUAL_VALUE_BACK_TO_RT_OPT(drop_priv_group);
+    ACTUAL_VALUE_BACK_TO_RT_OPT(slowdown_data);
+    ACTUAL_VALUE_BACK_TO_RT_OPT(slowdown_clock);
 #undef ACTUAL_VALUE_BACK_TO_RT_OPT
   }
 
