@@ -144,7 +144,7 @@ static bool LinuxHasModuleLoaded(const char *name) {
 #define GPIO_BIT(x) (1ull << x)
 
 GPIO::GPIO() : output_bits_(0), input_bits_(0), reserved_bits_(0),
-               slowdown_(1)
+               slowdown_(1), slowdown_data_(-1), slowdown_clock_(-1)
 #ifdef ENABLE_WIDE_GPIO_COMPUTE_MODULE
              , uses_64_bit_(false)
 #endif
@@ -425,8 +425,12 @@ static bool mmap_all_bcm_registers_once() {
   return true;
 }
 
-bool GPIO::Init(int slowdown) {
+bool GPIO::Init(int slowdown, int slowdown_data, int slowdown_clock) {
+  // Both set or neither: DumpToMatrix() only checks slowdown_data.
+  assert((slowdown_data < 0) == (slowdown_clock < 0));
   slowdown_ = slowdown;
+  slowdown_data_ = slowdown_data;
+  slowdown_clock_ = slowdown_clock;
 
   // Pre-mmap all bcm registers we need now and possibly in the future, as to
   // allow  dropping privileges after GPIO::Init() even as some of these

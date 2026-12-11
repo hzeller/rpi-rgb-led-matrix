@@ -717,6 +717,19 @@ RGBMatrix *RGBMatrix::CreateFromOptions(const RGBMatrix::Options &options,
             runtime_options.gpio_slowdown);
     return NULL;
   }
+  int slowdown_data = runtime_options.slowdown_data;
+  int slowdown_clock = runtime_options.slowdown_clock;
+  if (slowdown_data != -1 || slowdown_clock != -1) {
+    if (slowdown_data == -1) slowdown_data = runtime_options.gpio_slowdown;
+    if (slowdown_clock == -1) slowdown_clock = runtime_options.gpio_slowdown;
+    if (slowdown_data < 0 || slowdown_data > 60
+        || slowdown_clock < 0 || slowdown_clock > 60) {
+      fprintf(stderr, "--led-slowdown-data and --led-slowdown-clock must be "
+              "in 0..60 (if only one is given, the other is "
+              "--led-slowdown-gpio)\n");
+      return NULL;
+    }
+  }
   if (runtime_options.rp1_pio != 0 && runtime_options.rp1_pio != 1) {
     fprintf(stderr, "--led-rp1-pio=%d is outside usable range 0..1\n",
             runtime_options.rp1_pio);
@@ -734,6 +747,11 @@ RGBMatrix *RGBMatrix::CreateFromOptions(const RGBMatrix::Options &options,
       && Rp1PioShouldActivate(options.hardware_mapping,
                               options.row_address_type,
                               options.parallel);
+  if ((use_rp1_rio || use_rp1_pio) && slowdown_data != -1) {
+    fprintf(stderr, "--led-slowdown-data and --led-slowdown-clock are not "
+            "supported on Pi 5-family boards\n");
+    return NULL;
+  }
   if (use_rp1_rio) {
     Rp1RioSetGpioSlowdown(runtime_options.gpio_slowdown);
   }
@@ -766,7 +784,8 @@ RGBMatrix *RGBMatrix::CreateFromOptions(const RGBMatrix::Options &options,
 
   // C wrapper implementation is at file scope; use local reference `io`.
   if (runtime_options.do_gpio_init && !use_rp1_pio && !use_rp1_rio
-      && !io.Init(runtime_options.gpio_slowdown)) {
+      && !io.Init(runtime_options.gpio_slowdown,
+                  slowdown_data, slowdown_clock)) {
     fprintf(stderr, "Must run as root to be able to access /dev/mem\n"
             "Prepend 'sudo' to the command\n");
     return NULL;

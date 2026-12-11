@@ -310,6 +310,21 @@ https://github.com/hzeller/rpi-rgb-led-matrix/issues/1773
 A Raspberry Pi 3 or Pi4 might even need higher values for the panels to be
 happy.
 
+```
+--led-slowdown-data=<0..60>  : While clocking in pixels, slowdown after setting the data (Default: as --led-slowdown-gpio).
+--led-slowdown-clock=<0..60> : While clocking in pixels, slowdown after the rising clock edge (Default: as --led-slowdown-gpio).
+```
+
+Much of the refresh time goes to clocking pixel data into the panels. Each
+column is written as: set the data, slowdown, raise the clock, slowdown.
+Panels often need the extra time in only one of those two places, so
+tuning them separately can give a faster refresh than `--led-slowdown-gpio`
+alone. Their slowdown steps are a little shorter than those of
+`--led-slowdown-gpio`, so the same value is not quite the same delay.
+Start with both at your working `--led-slowdown-gpio` value, then lower
+each in turn until the display glitches, and keep a margin above that.
+These flags are not supported on the Pi 5.
+
 #### Panel Connection
 The next most important flags describe the type and number of displays connected
 

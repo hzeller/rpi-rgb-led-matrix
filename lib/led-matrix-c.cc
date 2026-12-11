@@ -102,6 +102,8 @@ static struct RGBLedMatrix *led_matrix_create_from_options_optional_edit(
     RT_OPT_COPY_IF_SET(do_gpio_init);
     RT_OPT_COPY_IF_SET(drop_priv_user);
     RT_OPT_COPY_IF_SET(drop_priv_group);
+    RT_OPT_COPY_IF_SET(slowdown_data);
+    RT_OPT_COPY_IF_SET(slowdown_clock);
 #undef RT_OPT_COPY_IF_SET
   }
 
@@ -149,6 +151,8 @@ static struct RGBLedMatrix *led_matrix_create_from_options_optional_edit(
     ACTUAL_VALUE_BACK_TO_RT_OPT(do_gpio_init);
     ACTUAL_VALUE_BACK_TO_RT_OPT(drop_priv_user);
     ACTUAL_VALUE_BACK_TO_RT_OPT(drop_priv_group);
+    ACTUAL_VALUE_BACK_TO_RT_OPT(slowdown_data);
+    ACTUAL_VALUE_BACK_TO_RT_OPT(slowdown_clock);
 #undef ACTUAL_VALUE_BACK_TO_RT_OPT
   }
 
