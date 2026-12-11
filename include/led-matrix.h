@@ -404,12 +404,8 @@ struct RuntimeOptions {
   RuntimeOptions();
 
   int gpio_slowdown;    // 0 = no slowdown.    Flag: --led-slowdown-gpio
-
-  // While clocking in pixels, use these slowdowns instead of gpio_slowdown:
-  // after setting each column's data, and after its rising clock edge.
-  // -1 = use gpio_slowdown. Not supported on Pi 5.
-  int slowdown_data;    // Flag: --led-slowdown-data
-  int slowdown_clock;   // Flag: --led-slowdown-clock
+  int slowdown_data;    // -1 = use gpio_slowdown.  Flag: --led-slowdown-data
+  int slowdown_clock;   // -1 = use gpio_slowdown.  Flag: --led-slowdown-clock
 
   int rp1_pio;          // 0 = default RP1 RIO. 1 = RP1 PIO. Flag: --led-rp1-pio
 
