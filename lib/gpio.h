@@ -36,7 +36,13 @@ public:
 
   // Initialize before use. Returns 'true' if successful, 'false' otherwise
   // (e.g. due to a permission problem).
-  bool Init(int slowdown);
+  // slowdown_data and slowdown_clock are the dummy writes after setting
+  // a column's data and after its rising clock edge while clocking in pixels;
+  // -1 if not set.
+  bool Init(int slowdown, int slowdown_data, int slowdown_clock);
+
+  int slowdown_data() const { return slowdown_data_; }
+  int slowdown_clock() const { return slowdown_clock_; }
 
   // Initialize outputs.
   // Returns the bits that were available and could be set for output.
@@ -78,6 +84,20 @@ public:
     delay();
   }
 
+  // Like SetBits() and WriteMaskedBits(), but followed by the given number of
+  // dummy writes instead of the slowdown.
+  inline void SetBits(gpio_bits_t value, int slowdown) {
+    if (!value) return;
+    WriteSetBits(value);
+    DummyWrites(slowdown);
+  }
+  inline void WriteMaskedBits(gpio_bits_t value, gpio_bits_t mask,
+                              int slowdown) {
+    WriteClrBits(~value & mask);
+    WriteSetBits(value & mask);
+    DummyWrites(slowdown);
+  }
+
   inline gpio_bits_t Read() const { return ReadRegisters() & input_bits_; }
 
   // Return if this appears to be a Pi 4-class board.
@@ -93,7 +113,16 @@ private:
         return;
     }
 #endif
+    // Not DummyWrites(slowdown_): reading slowdown_ on every iteration makes
+    // each write slower, and existing slowdown values are tuned to that.
     for (int n = 0; n < slowdown_; n++) {
+      *gpio_clr_bits_low_ = 0;
+    }
+  }
+
+  // Writes that change nothing, only taking time.
+  inline void DummyWrites(int count) const {
+    for (int n = 0; n < count; n++) {
       *gpio_clr_bits_low_ = 0;
     }
   }
@@ -127,6 +156,8 @@ private:
   gpio_bits_t input_bits_;
   gpio_bits_t reserved_bits_;
   int slowdown_;
+  int slowdown_data_;
+  int slowdown_clock_;
 
   volatile uint32_t *gpio_set_bits_low_;
   volatile uint32_t *gpio_clr_bits_low_;

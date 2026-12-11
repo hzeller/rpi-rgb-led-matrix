@@ -404,6 +404,9 @@ struct RuntimeOptions {
   RuntimeOptions();
 
   int gpio_slowdown;    // 0 = no slowdown.    Flag: --led-slowdown-gpio
+  int slowdown_data;    // -1 = use gpio_slowdown.  Flag: --led-slowdown-data
+  int slowdown_clock;   // -1 = use gpio_slowdown.  Flag: --led-slowdown-clock
+
   int rp1_pio;          // 0 = default RP1 RIO. 1 = RP1 PIO. Flag: --led-rp1-pio
 
   // ----------

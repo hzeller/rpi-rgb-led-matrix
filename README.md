@@ -292,7 +292,7 @@ Learn more about the mappings in the [wiring documentation](wiring.md#alternativ
 #### GPIO speed
 
 ```
---led-slowdown-gpio=<0..10>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 1).
+--led-slowdown-gpio=<-1..60>: Slowdown GPIO. Needed for faster Pis and/or slower panels (Default: 2 on Pi4, 1 other).
 ```
 
 The Raspberry Pi starting with Pi2 are putting out data too fast for almost
@@ -309,6 +309,21 @@ https://github.com/hzeller/rpi-rgb-led-matrix/issues/1773
 
 A Raspberry Pi 3 or Pi4 might even need higher values for the panels to be
 happy.
+
+```
+--led-slowdown-data=<0..60>  : While clocking in pixels, slowdown after setting the data (Default: as --led-slowdown-gpio).
+--led-slowdown-clock=<0..60> : While clocking in pixels, slowdown after the rising clock edge (Default: as --led-slowdown-gpio).
+```
+
+The `--led-slowdown-gpio` flag introduces two separate delays; however,
+panels often need different delays in each of those two places, so
+tuning them separately can give a faster refresh than `--led-slowdown-gpio`
+alone. The `--led-slowdown-data` and `--led-slowdown-clock` flags allow
+these delays to be specified independently. Their slowdown steps are a little shorter than those of
+`--led-slowdown-gpio`, so the same value is not quite the same delay.
+Start with both at your working `--led-slowdown-gpio` value, then tune
+each in turn to the smallest value before the display glitches.
+These flags are not supported on the Pi 5.
 
 #### Panel Connection
 The next most important flags describe the type and number of displays connected

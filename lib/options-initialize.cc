@@ -37,6 +37,8 @@ RuntimeOptions::RuntimeOptions() :
 #else
   gpio_slowdown(GPIO::IsPi4() ? 2 : 1),
 #endif
+  slowdown_data(-1),
+  slowdown_clock(-1),
   rp1_pio(0),
   daemon(0),            // Don't become a daemon by default.
   drop_privileges(1),   // Encourage good practice: drop privileges by default.
@@ -226,6 +228,10 @@ static bool FlagInit(int &argc, char **&argv,
       //-- Runtime options.
       if (ConsumeIntFlag("slowdown-gpio", it, end, &ropts->gpio_slowdown, &err))
         continue;
+      if (ConsumeIntFlag("slowdown-data", it, end, &ropts->slowdown_data, &err))
+        continue;
+      if (ConsumeIntFlag("slowdown-clock", it, end, &ropts->slowdown_clock, &err))
+        continue;
       const int err_before_rp1_pio = err;
       if (ConsumeIntFlag("rp1-pio", it, end, &ropts->rp1_pio, &err)) {
         if (err == err_before_rp1_pio
@@ -379,6 +385,13 @@ void PrintMatrixFlags(FILE *out, const RGBMatrix::Options &d,
           (LED_MATRIX_ALLOW_BARRIER_DELAY ? -1 : 0), r.gpio_slowdown,
           LED_MATRIX_ALLOW_BARRIER_DELAY ? "Use -1 for memory barrier approach"
                                          : "");
+  fprintf(out,
+          "\t--led-slowdown-data=<0..60>: While clocking in pixels, slowdown "
+          "after setting the data\n"
+          "\t                            (Default: as --led-slowdown-gpio).\n"
+          "\t--led-slowdown-clock=<0..60>: While clocking in pixels, slowdown "
+          "after the rising clock edge\n"
+          "\t                            (Default: as --led-slowdown-gpio).\n");
   fprintf(out,
           "\t--led-rp1-pio=<0|1>       : On Raspberry Pi 5-family boards, force the "
           "RP1 PIO backend.\n"

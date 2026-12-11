@@ -199,6 +199,14 @@ cdef class RGBMatrixOptions:
         def __get__(self): return self.__runtime_options.gpio_slowdown
         def __set__(self, uint8_t value): self.__runtime_options.gpio_slowdown = value
 
+    property slowdown_data:
+        def __get__(self): return self.__runtime_options.slowdown_data
+        def __set__(self, int value): self.__runtime_options.slowdown_data = value
+
+    property slowdown_clock:
+        def __get__(self): return self.__runtime_options.slowdown_clock
+        def __set__(self, int value): self.__runtime_options.slowdown_clock = value
+
     property rp1_pio:
         def __get__(self): return self.__runtime_options.rp1_pio
         def __set__(self, uint8_t value): self.__runtime_options.rp1_pio = value

@@ -963,6 +963,11 @@ void Framebuffer::DumpToMatrix(GPIO *io, int pwm_low_bit) {
   // Depending if we do dithering, we might not always show the lowest bits.
   const int start_bit = std::max(pwm_low_bit, kBitPlanes - pwm_bits_);
 
+  // Local copies: the compiler keeps these in registers, rather than
+  // reloading them after every GPIO write.
+  const int slowdown_data = io->slowdown_data();
+  const int slowdown_clock = io->slowdown_clock();
+
   const uint8_t half_double = double_rows_/2;
   for (uint8_t row_loop = 0; row_loop < double_rows_; ++row_loop) {
     uint8_t d_row;
@@ -984,10 +989,18 @@ void Framebuffer::DumpToMatrix(GPIO *io, int pwm_low_bit) {
       gpio_bits_t *row_data = ValueAt(d_row, 0, b);
       // While the output enable is still on, we can already clock in the next
       // data.
-      for (int col = 0; col < columns_; ++col) {
-        const gpio_bits_t &out = *row_data++;
-        io->WriteMaskedBits(out, color_clk_mask);  // col + reset clock
-        io->SetBits(h.clock);               // Rising edge: clock color in.
+      if (slowdown_data < 0) {
+        for (int col = 0; col < columns_; ++col) {
+          const gpio_bits_t &out = *row_data++;
+          io->WriteMaskedBits(out, color_clk_mask);  // col + reset clock
+          io->SetBits(h.clock);               // Rising edge: clock color in.
+        }
+      } else {
+        for (int col = 0; col < columns_; ++col) {
+          const gpio_bits_t &out = *row_data++;
+          io->WriteMaskedBits(out, color_clk_mask, slowdown_data);
+          io->SetBits(h.clock, slowdown_clock);
+        }
       }
       io->ClearBits(color_clk_mask);    // clock back to normal.
 

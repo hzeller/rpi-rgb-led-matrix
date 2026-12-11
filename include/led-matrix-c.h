@@ -201,6 +201,12 @@ struct RGBLedRuntimeOptions {
   // to. Unless chosen otherwise, the default is "daemon" for user and group.
   const char *drop_priv_user;
   const char *drop_priv_group;
+
+  // While clocking in pixels, use these slowdowns instead of gpio_slowdown:
+  // after setting each column's data, and after its rising clock edge.
+  // -1 = use gpio_slowdown. Not supported on Pi 5.
+  int slowdown_data;    // Flag: --led-slowdown-data
+  int slowdown_clock;   // Flag: --led-slowdown-clock
 };
 
 /**
