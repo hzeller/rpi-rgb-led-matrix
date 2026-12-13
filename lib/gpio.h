@@ -26,6 +26,11 @@
 #define LED_MATRIX_ALLOW_BARRIER_DELAY 0
 #endif
 
+// Usable range of slowdown values. Only --led-slowdown-gpio may go below 0,
+// to -1 (memory barrier), where supported.
+#define LED_MATRIX_MIN_GPIO_SLOWDOWN (LED_MATRIX_ALLOW_BARRIER_DELAY ? -1 : 0)
+#define LED_MATRIX_MAX_SLOWDOWN 60
+
 // Putting this in our namespace to not collide with other things called like
 // this.
 namespace rgb_matrix {

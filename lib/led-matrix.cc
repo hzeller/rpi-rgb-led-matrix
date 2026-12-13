@@ -711,8 +711,8 @@ RGBMatrix *RGBMatrix::CreateFromOptions(const RGBMatrix::Options &options,
 
   // For the Pi4, we might need 2, maybe up to 4. Let's open up to 5.
   // on supported architectures, -1 will emit memory barier (DSB ST) after GPIO write
-  if (runtime_options.gpio_slowdown < (LED_MATRIX_ALLOW_BARRIER_DELAY ? -1 : 0)
-      || runtime_options.gpio_slowdown > 60) {
+  if (runtime_options.gpio_slowdown < LED_MATRIX_MIN_GPIO_SLOWDOWN
+      || runtime_options.gpio_slowdown > LED_MATRIX_MAX_SLOWDOWN) {
     fprintf(stderr, "--led-slowdown-gpio=%d is outside usable range\n",
             runtime_options.gpio_slowdown);
     return NULL;
@@ -722,11 +722,11 @@ RGBMatrix *RGBMatrix::CreateFromOptions(const RGBMatrix::Options &options,
   if (slowdown_data != -1 || slowdown_clock != -1) {
     if (slowdown_data == -1) slowdown_data = runtime_options.gpio_slowdown;
     if (slowdown_clock == -1) slowdown_clock = runtime_options.gpio_slowdown;
-    if (slowdown_data < 0 || slowdown_data > 60
-        || slowdown_clock < 0 || slowdown_clock > 60) {
+    if (slowdown_data < 0 || slowdown_data > LED_MATRIX_MAX_SLOWDOWN
+        || slowdown_clock < 0 || slowdown_clock > LED_MATRIX_MAX_SLOWDOWN) {
       fprintf(stderr, "--led-slowdown-data and --led-slowdown-clock must be "
-              "in 0..60 (if only one is given, the other is "
-              "--led-slowdown-gpio)\n");
+              "in 0..%d (if only one is given, the other is "
+              "--led-slowdown-gpio)\n", LED_MATRIX_MAX_SLOWDOWN);
       return NULL;
     }
   }

@@ -106,6 +106,22 @@ static bool ConsumeIntFlag(const char *flag_name,
   return true;  // consumed.
 }
 
+static bool ConsumeIntFlagInRange(const char *flag_name,
+                                  argv_iterator &pos, const argv_iterator end,
+                                  int min_value, int max_value,
+                                  int *result_value, int *error) {
+  const int err_before = *error;
+  if (!ConsumeIntFlag(flag_name, pos, end, result_value, error))
+    return false;  // not consumed.
+  if (*error == err_before
+      && (*result_value < min_value || *result_value > max_value)) {
+    fprintf(stderr, "%s%s=%d is outside usable range %d..%d\n",
+            OPTION_PREFIX, flag_name, *result_value, min_value, max_value);
+    ++*error;
+  }
+  return true;  // consumed.
+}
+
 // The resulting value is allocated.
 static bool ConsumeStringFlag(const char *flag_name,
                               argv_iterator &pos, const argv_iterator end,
@@ -228,20 +244,17 @@ static bool FlagInit(int &argc, char **&argv,
       //-- Runtime options.
       if (ConsumeIntFlag("slowdown-gpio", it, end, &ropts->gpio_slowdown, &err))
         continue;
-      if (ConsumeIntFlag("slowdown-data", it, end, &ropts->slowdown_data, &err))
+      if (ConsumeIntFlagInRange("slowdown-data", it, end,
+                                0, LED_MATRIX_MAX_SLOWDOWN,
+                                &ropts->slowdown_data, &err))
         continue;
-      if (ConsumeIntFlag("slowdown-clock", it, end, &ropts->slowdown_clock, &err))
+      if (ConsumeIntFlagInRange("slowdown-clock", it, end,
+                                0, LED_MATRIX_MAX_SLOWDOWN,
+                                &ropts->slowdown_clock, &err))
         continue;
-      const int err_before_rp1_pio = err;
-      if (ConsumeIntFlag("rp1-pio", it, end, &ropts->rp1_pio, &err)) {
-        if (err == err_before_rp1_pio
-            && ropts->rp1_pio != 0 && ropts->rp1_pio != 1) {
-          fprintf(stderr, "%s%s=%d is outside usable range 0..1\n",
-                  OPTION_PREFIX, "rp1-pio", ropts->rp1_pio);
-          ++err;
-        }
+      if (ConsumeIntFlagInRange("rp1-pio", it, end, 0, 1,
+                                &ropts->rp1_pio, &err))
         continue;
-      }
       if (ropts->daemon >= 0 && ConsumeBoolFlag("daemon", it, &bool_scratch)) {
         ropts->daemon = bool_scratch ? 1 : 0;
         continue;
@@ -379,19 +392,21 @@ void PrintMatrixFlags(FILE *out, const RGBMatrix::Options &d,
           !d.disable_busy_waiting ? "Don't u" : "U");
 
   fprintf(out,
-          "\t--led-slowdown-gpio=<%d..60>: "
+          "\t--led-slowdown-gpio=<%d..%d>: "
           "Slowdown GPIO. Needed for faster Pis/slower panels "
           "(Default: %d (2 on Pi4, 1 other)%s).\n",
-          (LED_MATRIX_ALLOW_BARRIER_DELAY ? -1 : 0), r.gpio_slowdown,
+          LED_MATRIX_MIN_GPIO_SLOWDOWN, LED_MATRIX_MAX_SLOWDOWN,
+          r.gpio_slowdown,
           LED_MATRIX_ALLOW_BARRIER_DELAY ? "Use -1 for memory barrier approach"
                                          : "");
   fprintf(out,
-          "\t--led-slowdown-data=<0..60>: While clocking in pixels, slowdown "
+          "\t--led-slowdown-data=<0..%d>: While clocking in pixels, slowdown "
           "after setting the data\n"
           "\t                            (Default: as --led-slowdown-gpio).\n"
-          "\t--led-slowdown-clock=<0..60>: While clocking in pixels, slowdown "
+          "\t--led-slowdown-clock=<0..%d>: While clocking in pixels, slowdown "
           "after the rising clock edge\n"
-          "\t                            (Default: as --led-slowdown-gpio).\n");
+          "\t                            (Default: as --led-slowdown-gpio).\n",
+          LED_MATRIX_MAX_SLOWDOWN, LED_MATRIX_MAX_SLOWDOWN);
   fprintf(out,
           "\t--led-rp1-pio=<0|1>       : On Raspberry Pi 5-family boards, force the "
           "RP1 PIO backend.\n"
