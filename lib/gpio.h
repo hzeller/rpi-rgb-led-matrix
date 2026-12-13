@@ -44,7 +44,7 @@ public:
   // slowdown_data and slowdown_clock are the dummy writes after setting
   // a column's data and after its rising clock edge while clocking in pixels;
   // -1 if not set.
-  bool Init(int slowdown, int slowdown_data, int slowdown_clock);
+  bool Init(int slowdown, int slowdown_data = -1, int slowdown_clock = -1);
 
   int slowdown_data() const { return slowdown_data_; }
   int slowdown_clock() const { return slowdown_clock_; }
