@@ -205,6 +205,8 @@ struct RGBLedRuntimeOptions {
   // While clocking in pixels, use these slowdowns instead of gpio_slowdown:
   // after setting each column's data, and after its rising clock edge.
   // -1 = use gpio_slowdown. Not supported on Pi 5.
+  // If both are 0, both use gpio_slowdown; if either is non-zero, a 0 in
+  // the other means no slowdown.
   int slowdown_data;    // Flag: --led-slowdown-data
   int slowdown_clock;   // Flag: --led-slowdown-clock
 };
