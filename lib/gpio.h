@@ -26,6 +26,11 @@
 #define LED_MATRIX_ALLOW_BARRIER_DELAY 0
 #endif
 
+// Usable range of slowdown values. Only --led-slowdown-gpio may go below 0,
+// to -1 (memory barrier), where supported.
+#define LED_MATRIX_MIN_GPIO_SLOWDOWN (LED_MATRIX_ALLOW_BARRIER_DELAY ? -1 : 0)
+#define LED_MATRIX_MAX_SLOWDOWN 60
+
 // Putting this in our namespace to not collide with other things called like
 // this.
 namespace rgb_matrix {
@@ -39,7 +44,7 @@ public:
   // slowdown_data and slowdown_clock are the dummy writes after setting
   // a column's data and after its rising clock edge while clocking in pixels;
   // -1 if not set.
-  bool Init(int slowdown, int slowdown_data, int slowdown_clock);
+  bool Init(int slowdown, int slowdown_data = -1, int slowdown_clock = -1);
 
   int slowdown_data() const { return slowdown_data_; }
   int slowdown_clock() const { return slowdown_clock_; }
