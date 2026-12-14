@@ -297,7 +297,10 @@ Learn more about the mappings in the [wiring documentation](wiring.md#alternativ
 
 The Raspberry Pi starting with Pi2 are putting out data too fast for almost
 all LED panels I have seen. In this case, you want to slow down writing to
-GPIO. Zero for this parameter means 'no slowdown'.
+GPIO. Zero for this parameter means 'no slowdown'. -1 slows down differently:
+after each GPIO write it waits for the write to complete (a memory barrier),
+which gives very consistent timing. It is only available when built for ARMv7
+or newer, including 64-bit, so not on the ARMv6 Pi 1 and Pi Zero (non-2).
 
 The default 1 (one) typically works fine, but often you have to even go further
 by setting it to 2 (two). If you have a Raspberry Pi with a slower processor
