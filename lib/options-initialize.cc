@@ -37,14 +37,14 @@ RuntimeOptions::RuntimeOptions() :
 #else
   gpio_slowdown(GPIO::IsPi4() ? 2 : 1),
 #endif
-  slowdown_data(-1),
-  slowdown_clock(-1),
   rp1_pio(0),
   daemon(0),            // Don't become a daemon by default.
   drop_privileges(1),   // Encourage good practice: drop privileges by default.
   do_gpio_init(true),
   drop_priv_user("daemon"),
-  drop_priv_group("daemon")
+  drop_priv_group("daemon"),
+  slowdown_data(-1),
+  slowdown_clock(-1)
 {
   // Nothing to see here.
 }

@@ -33,14 +33,14 @@ cdef extern from "led-matrix.h" namespace "rgb_matrix":
     struct RuntimeOptions:
       RuntimeOptions() except +
       int gpio_slowdown
-      int slowdown_data
-      int slowdown_clock
       int rp1_pio
       int daemon
       int drop_privileges
       bool do_gpio_init
       const char *drop_priv_user
       const char *drop_priv_group
+      int slowdown_data
+      int slowdown_clock
 
 
     RGBMatrix *CreateMatrixFromOptions(Options &options, RuntimeOptions runtime_options)
