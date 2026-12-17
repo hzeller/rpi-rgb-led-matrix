@@ -97,7 +97,7 @@
 #define CLK_CTL_ENAB    (1 <<4)
 #define CLK_CTL_SRC(x) ((x)<<0)
 
-#define CLK_CTL_SRC_PLLD 6  /* 500.0 MHz */
+#define CLK_CTL_SRC_PLLD 6  /* rate: see GetPlldMHz() */
 
 #define CLK_DIV_DIVI(x) ((x)<<12)
 #define CLK_DIV_DIVF(x) ((x)<< 0)
@@ -348,6 +348,11 @@ static RaspberryPiModel DetermineRaspberryModel() {
 static RaspberryPiModel GetPiModel() {
   static RaspberryPiModel pi_model = DetermineRaspberryModel();
   return pi_model;
+}
+
+// Frequency of PLLD, the PWM clock source.
+static int GetPlldMHz() {
+  return GetPiModel() == PI_MODEL_4 ? 750 : 500;
 }
 
 static int GetNumCores() {
@@ -715,11 +720,6 @@ public:
       exit(1);
     }
 
-    for (size_t i = 0; i < specs.size(); ++i) {
-      // Hints how long to nanosleep, already corrected for system overhead.
-      sleep_hints_us_.push_back(specs[i]/1000 - JitterAllowanceMicroseconds());
-    }
-
     const int base = specs[0];
     // Get relevant registers
     fifo_ = s_PWM_registers + PWM_FIFO;
@@ -733,9 +733,15 @@ public:
     } else {
       assert(false); // should've been caught by CanHandle()
     }
-    InitPWMDivider((base/2) / PWM_BASE_TIME_NS);
+    const uint32_t divider = (base/2) / PWM_BASE_TIME_NS;
+    InitPWMDivider(divider);
     for (size_t i = 0; i < specs.size(); ++i) {
       pwm_range_.push_back(2 * specs[i] / base);
+      // Hints how long to nanosleep, already corrected for system overhead.
+      // The divider assumes PLLD runs at 500 MHz, so on the Pi 4 the pulses
+      // are shorter than specs[i]; the hints use their actual length.
+      const int pulse_us = pwm_range_[i] * divider / GetPlldMHz();
+      sleep_hints_us_.push_back(pulse_us - JitterAllowanceMicroseconds());
     }
   }
 
@@ -837,7 +843,7 @@ private:
     // reset PWM clock
     s_CLK_registers[CLK_PWMCTL] = CLK_PASSWD | CLK_CTL_KILL;
 
-    // set PWM clock source as 500 MHz PLLD
+    // set PWM clock source as PLLD
     s_CLK_registers[CLK_PWMCTL] = CLK_PASSWD | CLK_CTL_SRC(CLK_CTL_SRC_PLLD);
 
     // set PWM clock divider
