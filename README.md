@@ -245,6 +245,10 @@ network protocols, such as the
    fork adds an SDL2 emulator that implements the same matrix/`FrameCanvas` API, so
    existing programs using this library can be developed and tested on a
    desktop (or rendered headless) without a Pi, with minimal code changes.
+ * [LED Matrix Panel](https://github.com/ttww/led-matrix-panel) lets you
+   design and preview layered displays in a browser or desktop editor
+   without a Pi. Send a JSON layout over HTTP to a Raspberry Pi, which
+   renders clocks, weather forecasts and animations locally.
 
 ### API
 
