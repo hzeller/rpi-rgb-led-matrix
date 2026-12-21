@@ -291,6 +291,8 @@ When outputting an `.fseq` file (Using `-O`), only options which govern geometry
 --led-rows  
 --led-chain  
 --led-parallel  
+--led-pixel-mapper  
+--led-multiplexing
 
 ### Video Viewer ###
 
