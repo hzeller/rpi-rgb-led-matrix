@@ -102,9 +102,12 @@ static struct RGBLedMatrix *led_matrix_create_from_options_optional_edit(
     RT_OPT_COPY_IF_SET(do_gpio_init);
     RT_OPT_COPY_IF_SET(drop_priv_user);
     RT_OPT_COPY_IF_SET(drop_priv_group);
-    RT_OPT_COPY_IF_SET(slowdown_data);
-    RT_OPT_COPY_IF_SET(slowdown_clock);
 #undef RT_OPT_COPY_IF_SET
+    // Copied as a pair: when either is set, a 0 in the other is a real 0.
+    if (rt_opts->slowdown_data || rt_opts->slowdown_clock) {
+      default_rt.slowdown_data = rt_opts->slowdown_data;
+      default_rt.slowdown_clock = rt_opts->slowdown_clock;
+    }
   }
 
   rgb_matrix::RGBMatrix::Options matrix_options = default_opts;
