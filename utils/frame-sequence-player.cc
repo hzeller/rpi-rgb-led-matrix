@@ -168,14 +168,7 @@ int main(int argc, char *argv[]) {
   const char *progname = argv[0];
 
   RGBMatrix::Options matrix_options;
-  matrix_options.cols = 128;
-  matrix_options.rows = 64;
-  matrix_options.row_address_type = 5;
-  matrix_options.parallel = 2;
-  matrix_options.brightness = 50;
-
   rgb_matrix::RuntimeOptions runtime_options;
-  runtime_options.gpio_slowdown = 5;
   if (!rgb_matrix::ParseOptionsFromFlags(&argc, &argv,
                                          &matrix_options, &runtime_options)) {
     return usage(progname);
@@ -202,9 +195,21 @@ int main(int argc, char *argv[]) {
   signal(SIGTERM, InterruptHandler);
   signal(SIGINT, InterruptHandler);
 
-  // Decode frames before matrix creation, as matrix init may drop privileges.
-  const int target_width = matrix_options.cols * matrix_options.chain_length;
-  const int target_height = matrix_options.rows * matrix_options.parallel;
+  // Get the mapped dimensions without accessing GPIO or dropping privileges.
+  rgb_matrix::RuntimeOptions sizing_options = runtime_options;
+  sizing_options.do_gpio_init = false;
+  sizing_options.daemon = 0;
+  sizing_options.drop_privileges = 0;
+  RGBMatrix *sizing_matrix = RGBMatrix::CreateFromOptions(matrix_options,
+                                                          sizing_options);
+  if (sizing_matrix == NULL) {
+    return 1;
+  }
+  const int target_width = sizing_matrix->width();
+  const int target_height = sizing_matrix->height();
+  delete sizing_matrix;
+
+  // Decode frames before hardware initialization, which may drop privileges.
   FrameSequence sequence(target_width, target_height);
 
   if (HasSuffix(filename, ".fseq")) {
