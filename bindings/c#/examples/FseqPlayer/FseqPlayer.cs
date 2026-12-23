@@ -16,9 +16,12 @@ public sealed class FseqPlayer : IDisposable
     public FseqPlayer(RGBLedMatrixOptions options)
     {
         _matrix = new RGBLedMatrix(options);
-        _width = options.Cols * options.ChainLength;
-        _height = options.Rows * options.Parallel;
         _brightness = new[] { (int)_matrix.Brightness };
+        // Get Width / Height from the canvas. DO NOT rely on options.Cols / options.Rows...
+        // ... as this may give incorrect values for pixel mapped or multiplexed matrices.
+        var canvas = _matrix.GetCanvas();
+        _width = canvas.Width;
+        _height = canvas.Height;
     }
 
     public int BrightnessPercent => _brightness[0];
