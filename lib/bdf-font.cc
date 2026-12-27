@@ -44,7 +44,9 @@ struct Font::Glyph {
   int device_width, device_height;
   int width, height;
   int x_offset, y_offset;
-  std::vector<rowbitmap_t> bitmap;  // contains 'height' elements.
+  // Contains 'height' elements. The leftmost column is to be drawn 'x_offset'
+  // pixels right of the drawing position (left of it, if negative).
+  std::vector<rowbitmap_t> bitmap;
 };
 
 static bool readNibble(char c, uint8_t* val) {
@@ -147,7 +149,6 @@ bool Font::ReadFont(const char *font_file_as_string) {
   }
   else if (current_glyph && row >= 0 && row < current_glyph->height
            && parseBitmap(buffer, &current_glyph->bitmap[row])) {
-    current_glyph->bitmap[row] >>= current_glyph->x_offset;
     row++;
            }
   else if (strncmp(buffer, "ENDCHAR", strlen("ENDCHAR")) == 0) {
@@ -175,6 +176,9 @@ Font *Font::CreateOutlineFont() const {
     tmp_glyph->height = height;
     tmp_glyph->device_width  = orig->device_width + 2*kBorder;
     tmp_glyph->device_height = height;
+    // The outline is drawn kBorder to the left of the text it surrounds, so its
+    // leftmost column already ends up where it should be.
+    tmp_glyph->x_offset = orig->x_offset;
     tmp_glyph->y_offset = orig->y_offset - kBorder;
     // TODO: we don't really need bounding box, right ?
     const rowbitmap_t fill_pattern = 0b111;
@@ -221,17 +225,25 @@ int Font::DrawGlyph(Canvas *c, int x_pos, int y_pos,
   if (g == NULL) return 0;
   y_pos = y_pos - g->height - g->y_offset;
 
-  if (x_pos + g->device_width < 0 || x_pos > c->width() ||
-      y_pos + g->height < 0 || y_pos > c->height()) {
+  // Columns to draw, relative to x_pos and limited to what is on the canvas.
+  // Glyphs can reach out of their device_width on either side, e.g. the hook
+  // of a 'j' often starts left of the drawing position.
+  const int x_start = std::max(std::min(0, g->x_offset), -x_pos);
+  const int x_end = std::min(std::max(g->device_width, g->x_offset + g->width),
+                             c->width() - x_pos);
+
+  if (x_start >= x_end || y_pos + g->height < 0 || y_pos > c->height()) {
     return g->device_width;  // Outside canvas border. Bail out early.
   }
 
   for (int y = 0; y < g->height; ++y) {
     const rowbitmap_t& row = g->bitmap[y];
-    for (int x = 0; x < g->device_width; ++x) {
-      if (row.test(kMaxFontWidth - 1 - x)) {
+    for (int x = x_start; x < x_end; ++x) {
+      const int column = x - g->x_offset;
+      if (column >= 0 && column < kMaxFontWidth
+          && row.test(kMaxFontWidth - 1 - column)) {
         c->SetPixel(x_pos + x, y_pos + y, color.r, color.g, color.b);
-      } else if (bgcolor) {
+      } else if (bgcolor && x >= 0 && x < g->device_width) {
         c->SetPixel(x_pos + x, y_pos + y, bgcolor->r, bgcolor->g, bgcolor->b);
       }
     }
