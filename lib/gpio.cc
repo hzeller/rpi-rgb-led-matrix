@@ -479,6 +479,30 @@ public:
   static void sleep_nanos(long t);
 };
 
+// The ARM generic timer runs at a constant rate, independent of the current
+// CPU frequency, and can be read without root. We only use it on the Pi 4,
+// where it ticks with 54MHz (18.5ns), fine enough even for short pulses.
+// On older models it is 19.2MHz (52ns).
+static uint32_t s_generic_timer_khz = 0;   // 0: don't use.
+
+#ifdef __aarch64__
+static inline uint64_t ReadGenericTimer() {
+  uint64_t ticks;
+  // The barrier makes sure we don't read the timer ahead of time.
+  asm volatile("isb; mrs %0, cntvct_el0" : "=r"(ticks));
+  return ticks;
+}
+
+static uint32_t GetGenericTimerKhz() {
+  uint64_t hz;
+  asm volatile("mrs %0, cntfrq_el0" : "=r"(hz));
+  return hz / 1000;
+}
+#else
+static inline uint64_t ReadGenericTimer() { return 0; }
+static uint32_t GetGenericTimerKhz() { return 0; }
+#endif
+
 // Simplest of PinPulsers. Uses somewhat jittery and manual timers
 // to get the timing, but not optimal.
 class TimerBasedPinPulser : public PinPulser {
@@ -486,7 +510,7 @@ public:
   TimerBasedPinPulser(GPIO *io, gpio_bits_t bits,
                       const std::vector<int> &nano_specs)
     : io_(io), bits_(bits), nano_specs_(nano_specs) {
-    if (!s_Timer1Mhz) {
+    if (!s_Timer1Mhz && !s_generic_timer_khz) {
       fprintf(stderr, "FYI: not running as root which means we can't properly "
               "control timing unless this is a real-time kernel. Expect color "
               "degradation. Consider running as root with sudo.\n");
@@ -552,6 +576,10 @@ bool Timers::Init() {
   case PI_MODEL_5: busy_wait_impl = busy_wait_nanos_rpi_4; break;
   }
 
+  if (GetPiModel() == PI_MODEL_4) {
+    s_generic_timer_khz = GetGenericTimerKhz();
+  }
+
   DisableRealtimeThrottling();
   // If we have it, we run the update thread on core3. No perf-compromises:
   WriteTo("/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor",
@@ -591,6 +619,23 @@ void Timers::sleep_nanos(long nanos) {
   // available, we use that to accurately measure time spent and do the
   // remaining time with busy wait. If we don't have the timer available
   // (not running as root), we just use nanosleep() for larger values.
+
+  if (s_generic_timer_khz) {
+    // Best case: we can measure all durations, so neither nanosleep() jitter
+    // nor the CPU frequency matter.
+    if (nanos <= 0) return;   // SleepMicroseconds() if a frame took too long.
+    const uint64_t start = ReadGenericTimer();
+    const uint64_t ticks = (uint64_t)nanos * s_generic_timer_khz / 1000000;
+    static const long kAllowanceNanos = JitterAllowanceMicroseconds() * 1000;
+    if (nanos > kAllowanceNanos + MINIMUM_NANOSLEEP_TIME_US*1000) {
+      struct timespec sleep_time = { 0, nanos - kAllowanceNanos };
+      nanosleep(&sleep_time, NULL);
+    }
+    while (ReadGenericTimer() - start < ticks) {
+      // busy wait for the remaining time.
+    }
+    return;
+  }
 
   if (s_Timer1Mhz) {
     static long kJitterAllowanceNanos = JitterAllowanceMicroseconds() * 1000;

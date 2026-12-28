@@ -911,6 +911,9 @@ Note, you _could_ run as non-root, which will use `/dev/gpiomem`
 to at least write to GPIO, however the precise timing hardware registers are
 not accessible. This will result in flicker and color degradation. Starting
 as non-root is not recommended.
+(On a Raspberry Pi 4 with a 64-bit OS, the pulses are timed with the CPU's
+generic timer, which works without root and does not depend on the CPU
+frequency. The hardware pulses are still not available.)
 
 CPU use
 -------
